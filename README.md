@@ -126,6 +126,19 @@ git merge upstream/master        # код в upstream лежит в корне, 
 
 Изменения вливаются в `main` через pull request, как и любые другие.
 
+## Проверки контракта активного бизнеса
+
+Из корня репозитория с Go 1.25 выполните команды ниже. Тесты вызывают HTTP-маршрут через `httptest` и используют заглушку business-service. Последняя команда проверяет сборку gateway и помещает результат в кеш Go.
+
+```sh
+cd src/api-gateway
+go mod download
+go test -v ./...
+go build ./...
+```
+
+[Контракт US-6 / FR-5](docs/interface-contract.md) · [Workflow для PR в main](.github/workflows/checks.yml)
+
 ## Лицензия
 
 [MIT](LICENSE)

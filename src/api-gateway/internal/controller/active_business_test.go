@@ -67,7 +67,7 @@ func TestActiveBusinessReturnsSelectedProfile(t *testing.T) {
 func TestActiveBusinessRequiresAuthorization(t *testing.T) {
 	stub := &activeBusinessStub{}
 	rec := requestActiveBusiness(t, stub, "")
-	const wantStatus = http.StatusForbidden
+	const wantStatus = http.StatusUnauthorized
 	if rec.Code != wantStatus {
 		t.Fatalf("status = %d, want %d", rec.Code, wantStatus)
 	}

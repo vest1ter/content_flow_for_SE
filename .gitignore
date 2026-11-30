@@ -239,8 +239,14 @@ id_ed25519*
 secrets/
 credentials*.json
 
-# Archive with ML project contains .env with OpenRouter key
-content_service/ML/ContentFlowAI.zip
+# ML archive can contain a local .env
+/src/content_service/ML/ContentFlowAI.zip
+
+# Local conversation backups and defense notes
+/backup/
+/AGENTS.md
+/docs/PROJECT_CONTEXT.md
+/ЗАЩИТА_ЛР*.md
 
 # ===== Frontend / OS junk =====
 node_modules/

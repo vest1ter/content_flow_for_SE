@@ -99,12 +99,11 @@ class AuthServicer(AuthServiceServicer):
     def LoginUser(self, request, context):
         try:
             logger.info(f"🟢 [Auth Service] LoginUser called - username/email: {request.username}")
-            if (request.username).count("@") == 0:
-                logger.debug(f"🔍 [Auth Service] Searching user by username: {request.username}")
-                user = database_functions.get_user_by_username(request.username, session=self.session)
-            else:
-                logger.debug(f"🔍 [Auth Service] Searching user by email: {request.username}")
-                user = database_functions.get_user_by_email(request.username, session=self.session)
+            if "@" not in request.username:
+                context.set_code(StatusCode.INVALID_ARGUMENT)
+                context.set_details("Вход возможен только по email")
+                return LoginUserResponse()
+            user = database_functions.get_user_by_email(request.username.strip(), session=self.session)
 
             if user is None:
                 logger.error(f"❌ [Auth Service] User not found - username/email: {request.username}")

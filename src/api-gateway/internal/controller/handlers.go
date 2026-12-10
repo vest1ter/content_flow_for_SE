@@ -243,6 +243,11 @@ func (ctrl *Controller) handleLoignUser(c echo.Context) error {
 			"error": "invalid request payload",
 		})
 	}
+	// FR-2: the historical username field carries an email, never a nickname.
+	req.Username = strings.TrimSpace(req.Username)
+	if !strings.Contains(req.Username, "@") {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Вход возможен только по email"})
+	}
 
 	ctrl.log.Info("📥 [API Gateway] Login request data",
 		zap.String("username", req.Username),

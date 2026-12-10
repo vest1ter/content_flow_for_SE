@@ -5,18 +5,18 @@
 ```mermaid
 flowchart LR
   U[Пользователь] --> UI[React GeneratePostPage]
-  UI --> GW[HTTP gateway handleGenerateBusinessPost]
+  UI --> GW[API Gateway handleGenerateBusinessPost]
   API[Прямой HTTP клиент] --> GW
-  GW --> V{CR-1 описание после TrimSpace}
-  V -->|пусто| E[HTTP 400 без вызова сервисов]
-  V -->|есть| B[business-service GetBusiness]
+  GW -->|GetBusiness| B[business-service]
   B --> DBB[(PostgreSQL business)]
-  B --> C[content-service GenerateBusinessPost]
+  GW -->|После проверки профиля GenerateBusinessPost| C[content-service]
   C --> L[MockLLMClient или OpenRouter]
   C --> DBC[(PostgreSQL content)]
-  C --> R[Gateway перевод gRPC статуса в HTTP]
-  R --> UI
+  C -->|Ответ или gRPC ошибка| GW
+  GW -->|JSON и HTTP статус| UI
 ```
+
+CR-1: gateway отклоняет пустое описание с HTTP 400 до любого RPC; business-service проверяет владельца перед возвратом профиля. Оба RPC вызывает gateway.
 
 Исходник: [cr-1-generation.mmd](diagrams/cr-1-generation.mmd).
 

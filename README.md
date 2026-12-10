@@ -1,5 +1,21 @@
 # ContentFlow AI
 
+[![Проверки gateway](https://github.com/vest1ter/content_flow_for_SE/actions/workflows/checks.yml/badge.svg?branch=lab-5)](https://github.com/vest1ter/content_flow_for_SE/actions/workflows/checks.yml)
+
+## Материалы лабораторной 5
+
+**Вариант 1А · CR-1 · FR-8 / US-9 · Автор: Мякишев Владислав (`vest1ter`)**
+
+| Материал | Ссылка |
+|---|---|
+| Запрос на изменение | [CR-1 / issue #15](https://github.com/vest1ter/content_flow_for_SE/issues/15) |
+| Влияние, два решения и критерии приёмки | [02-validation.md](docs/02-validation.md) |
+| Схема компонентов и реальные файлы | [03-architecture.md](docs/03-architecture.md) |
+| Проверки и ожидаемые результаты | [04-testing.md](docs/04-testing.md) |
+| Автоматические проверки PR | [GitHub Actions](https://github.com/vest1ter/content_flow_for_SE/actions) |
+
+Изменение: пустое описание поста получает HTTP 400 с понятным сообщением до обращения к сервисам. Профиль чужого бизнеса не выдаётся для генерации. Изменения проходят через pull request в `main`.
+
 Сервис генерации маркетингового контента для малого бизнеса с помощью LLM. Пользователь один раз описывает свой бизнес (сфера, регион, стиль общения), а сервис:
 
 - пишет пост под цель (продажи, вовлечённость, узнаваемость) и тон;

@@ -115,7 +115,7 @@ http://localhost:18080/api/v1. Порты изменены только в ло�
 ### Уточнения после аудита и текущий CI
 
 Текущий состав — **22 случая Go и 4 проверки JavaScript**. Последний
-результат публикуется во вкладке Checks [PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pulls?q=is%3Apr+head%3Alab-6),
+результат публикуется во вкладке Checks [PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pull/18),
 в Summary workflow и в артефакте `test-results`. Он относится к SHA этого
 PR, а не автоматически к будущему SHA main.
 

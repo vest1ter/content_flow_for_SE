@@ -116,7 +116,7 @@ PostgreSQL-сервисы не имеют постоянных томов, по�
 Статус и доказательства: [CR-1 #15](https://github.com/vest1ter/content_flow_for_SE/issues/15),
 [PR ЛР5 #16](https://github.com/vest1ter/content_flow_for_SE/pull/16),
 [контрольный список ЛР6 #17](https://github.com/vest1ter/content_flow_for_SE/issues/17),
-[PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pulls?q=is%3Apr+head%3Alab-6).
+[PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pull/18).
 
 В main настроено обязательное одобрение pull request другим участником.
 Порядок завершения:

@@ -15,7 +15,7 @@
 1. Открыть [issue #17](https://github.com/vest1ter/content_flow_for_SE/issues/17): состав выпуска и контрольный список завершения.
 2. В [таблице проверок](04-testing.md) выбрать FR и показать исходные данные, ожидаемый и наблюдаемый результат.
 3. В [инструкции выпуска](05-deployment.md) показать две команды одного Compose-файла, настройки демо-режима и порядок проверки итогового SHA.
-4. Открыть [PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pulls?q=is%3Apr+head%3Alab-6), затем Checks → Container checks. В журнале тестов и Summary видны число случаев Go и итог JavaScript; полный лог доступен в artifact `test-results`.
+4. Открыть [PR ЛР6](https://github.com/vest1ter/content_flow_for_SE/pull/18), затем Checks → Container checks. В журнале тестов и Summary видны число случаев Go и итог JavaScript; полный лог доступен в artifact `test-results`.
 5. Показать отдельный шаг сборки gateway — дополнительную проверку из ЛР4. После окончательной проверки выпуска открыть тег `lab-6` и комментарий PR со ссылкой на CI и SHA main.
 
 ## Что именно подтверждают материалы

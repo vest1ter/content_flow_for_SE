@@ -154,14 +154,14 @@ func (ctrl *Controller) handleRegisterUser(c echo.Context) error {
 
 func (ctrl *Controller) handleConfirmVerifyCode(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] POST /api/v1/auth/confirm - Confirm verify code request received")
-	
+
 	// Логируем сырое тело запроса для диагностики
 	if c.Request().Body != nil {
 		bodyBytes, _ := io.ReadAll(c.Request().Body)
 		c.Request().Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 		ctrl.log.Info("📋 [API Gateway] Raw request body", zap.String("body", string(bodyBytes)))
 	}
-	
+
 	var req domain.ConfirmVerifyCodeRequest
 	if err := c.Bind(&req); err != nil {
 		ctrl.log.Error("❌ [API Gateway] Failed to bind confirm verify code request", zap.Error(err))
@@ -183,7 +183,7 @@ func (ctrl *Controller) handleConfirmVerifyCode(c echo.Context) error {
 		zap.Int32("verification_code", reqConfirmVerifyCode.Code),
 		zap.String("email_token_prefix", reqConfirmVerifyCode.EmailToken[:min(10, len(reqConfirmVerifyCode.EmailToken))]),
 		zap.String("message", "Отправка кода подтверждения в Auth Service"))
-	
+
 	respConfirmVerifyCode, err := ctrl.auth.ConfirmVerifyCode(reqConfirmVerifyCode)
 	if err != nil {
 		st, ok := status.FromError(err)
@@ -242,6 +242,11 @@ func (ctrl *Controller) handleLoignUser(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{
 			"error": "invalid request payload",
 		})
+	}
+	// FR-2: the historical username field carries an email, never a nickname.
+	req.Username = strings.TrimSpace(req.Username)
+	if !strings.Contains(req.Username, "@") {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Вход возможен только по email"})
 	}
 
 	ctrl.log.Info("📥 [API Gateway] Login request data",
@@ -363,7 +368,7 @@ func (ctrl *Controller) handleRefreshUserToken(c echo.Context) error {
 
 func (ctrl *Controller) handleSendPasswordResetCode(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] POST /api/v1/auth/send-password-reset - Send password reset code request received")
-	
+
 	// Для восстановления пароля авторизация не требуется - пользователь забыл пароль
 	var req domain.SendPasswordResetCodeRequest
 	if err := c.Bind(&req); err != nil {
@@ -419,14 +424,14 @@ func (ctrl *Controller) handleSendPasswordResetCode(c echo.Context) error {
 		Message:        respSendPasswordResetCode.Message,
 		ResetPassToken: respSendPasswordResetCode.ResetPassToken,
 	}
-	
+
 	ctrl.log.Info("✅ [API Gateway] Send password reset code completed successfully")
 	return c.JSON(http.StatusOK, resp)
 }
 
 func (ctrl *Controller) handleConfirmPasswordResetCode(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] POST /api/v1/auth/confirm-password-reset - Confirm password reset code request received")
-	
+
 	// Для подтверждения кода восстановления пароля авторизация не требуется
 	var req domain.ConfirmPasswordResetCodeRequest
 	if err := c.Bind(&req); err != nil {
@@ -499,7 +504,7 @@ func (ctrl *Controller) handleConfirmPasswordResetCode(c echo.Context) error {
 
 func (ctrl *Controller) handleResetPassword(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] POST /api/v1/auth/reset-password - Reset password request received")
-	
+
 	// Для установки нового пароля авторизация не требуется - используется reset_pass_token
 	var req domain.ResetPasswordRequest
 	if err := c.Bind(&req); err != nil {
@@ -572,14 +577,14 @@ func (ctrl *Controller) handleResetPassword(c echo.Context) error {
 		Success: respResetPassword.Success,
 		Message: respResetPassword.Message,
 	}
-	
+
 	ctrl.log.Info("✅ [API Gateway] Reset password completed successfully")
 	return c.JSON(http.StatusOK, resp)
 }
 
 func (ctrl *Controller) handleCreateBusiness(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] POST /api/v1/business/create - Create business request received")
-	
+
 	authHeader := c.Request().Header.Get("Authorization")
 	if authHeader == "" {
 		ctrl.log.Warn("⚠️ [API Gateway] Missing Authorization header in create business request")
@@ -632,7 +637,7 @@ func (ctrl *Controller) handleCreateBusiness(c echo.Context) error {
 		if idx := strings.Index(logoStr, ","); idx != -1 {
 			logoStr = logoStr[idx+1:]
 		}
-		
+
 		var err error
 		logoBytes, err = base64.StdEncoding.DecodeString(logoStr)
 		if err != nil {
@@ -661,9 +666,7 @@ func (ctrl *Controller) handleCreateBusiness(c echo.Context) error {
 	business, err := ctrl.bus.CreateBusiness(reqBus)
 	if err != nil {
 		ctrl.log.Error("❌ [API Gateway] Failed to create business", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, map[string]string{
-			"error": "failed to create business",
-		})
+		return rpcError(c, err)
 	}
 
 	ctrl.log.Info("✅ [API Gateway] Business service CreateBusiness success",
@@ -695,7 +698,7 @@ func (ctrl *Controller) handleCreateBusiness(c echo.Context) error {
 
 func (ctrl *Controller) handleGetBusinessByID(c echo.Context) error {
 	ctrl.log.Info("🔵 [API Gateway] GET /api/v1/business/get/:id - Get business by ID request received")
-	
+
 	authHeader := c.Request().Header.Get("Authorization")
 	if authHeader == "" {
 		ctrl.log.Warn("⚠️ [API Gateway] Missing Authorization header in get business request")
@@ -871,7 +874,7 @@ func (ctrl *Controller) handleUpdateBusinessByID(c echo.Context) error {
 		if idx := strings.Index(logoStr, ","); idx != -1 {
 			logoStr = logoStr[idx+1:]
 		}
-		
+
 		var err error
 		logoBytes, err = base64.StdEncoding.DecodeString(logoStr)
 		if err != nil {
@@ -1543,7 +1546,7 @@ func (ctrl *Controller) handleGenerateContentPlan(c echo.Context) error {
 	grpcResp, err := ctrl.content.GenerateContentPlan(grpcReq)
 	if err != nil {
 		ctrl.log.Error("failed to generate content plan", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to generate content plan"})
+		return rpcError(c, err)
 	}
 
 	resp := domain.GenerateContentPlanResponse{
@@ -1614,6 +1617,10 @@ func (ctrl *Controller) handleGetContentPlan(c echo.Context) error {
 		}
 	}
 
+	return writeContentPlan(c, respGrpc)
+}
+
+func writeContentPlan(c echo.Context, respGrpc *models.GetContentPlanResponse) error {
 	resp := domain.GetContentPlanResponse{
 		PlanID:          respGrpc.PlanId,
 		UserID:          respGrpc.UserId,

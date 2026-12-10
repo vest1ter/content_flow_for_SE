@@ -20,7 +20,7 @@
 
 ```
 .
-├── docker-compose.yml      # запуск всей системы
+├── docker-compose.yaml      # запуск всей системы
 ├── .env.example            # единый файл конфигурации (демо-режим по умолчанию)
 ├── scripts/smoke_test.py   # проверка работоспособности
 ├── src/
@@ -33,7 +33,7 @@
 │   ├── rabbit_worker/      # Python: отправка писем с кодами из очереди
 │   └── protobufs/          # gRPC-контракты auth / business / content
 ├── docs/                   # документация курса; docs/legacy — исходная документация команды
-└── tests/                  # тесты (появятся в ЛР по тестированию)
+└── tests/                  # автотесты JavaScript; HTTP-тесты gateway находятся рядом с контроллером
 ```
 
 ### Точки входа
@@ -42,9 +42,9 @@
 |---|---|---|
 | Frontend | `src/frontend/src/index.js` (в контейнере собирается и отдаётся nginx) | 3000 |
 | API Gateway | `src/api-gateway/cmd/app/main.go` | 8080 |
-| Auth Service | `src/auth_service/server.py` | 50051 |
-| Content Service | `src/content_service/server.py` | 50052 |
-| Business Service | `src/business_service/server.py` | 50053 |
+| Auth Service | `src/auth_service/server.py` | Только сеть Compose, 50051 |
+| Content Service | `src/content_service/server.py` | Только сеть Compose, 50051 |
+| Business Service | `src/business_service/server.py` | Только сеть Compose, 50051 |
 | Почтовый воркер | `src/rabbit_worker/src/main.py` | — |
 
 ### Внешние зависимости и сервисы
@@ -73,7 +73,7 @@
 
 - Корневой `.env` (шаблон — `.env.example`) читается docker compose и передаётся контейнерам через `env_file`.
 - Python-сервисы читают переменные с префиксом `APP_CONFIG__` и разделителем `__` (pydantic-settings). Например, `APP_CONFIG__JWT__SECRET_KEY` попадает в `settings.jwt.secret_key`.
-- Строка подключения к БД (`APP_CONFIG__DB__URL`) своя у каждого сервиса и собирается в `docker-compose.yml`.
+- Строка подключения к БД (`APP_CONFIG__DB__URL`) своя у каждого сервиса и собирается в `docker-compose.yaml`.
 - Почтовый воркер использует префикс `RABBITMQ_CONFIG__`.
 - API Gateway читает адреса сервисов из `src/api-gateway/config.json`.
 - Флаги демо-режима: `APP_CONFIG__ML__MOCK`, `APP_CONFIG__TELEGRAM__MOCK`, `RABBITMQ_CONFIG__SMTP__MODE=console`.

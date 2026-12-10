@@ -1,4 +1,4 @@
-import { API_CONFIG, getAuthHeaders, handleResponse } from './config';
+import { API_CONFIG, getAuthHeaders, handleResponse, authFetch } from './config';
 
 export const businessService = {
   async createBusiness(businessData) {
@@ -29,7 +29,7 @@ export const businessService = {
         logo: requestBody.logo ? `[base64 length: ${requestBody.logo.length}]` : ''
       }));
 
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl('/business/create'),
         {
           method: 'POST',
@@ -66,7 +66,7 @@ export const businessService = {
 
   async getBusinessById(businessId) {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/business/get/${businessId}`),
         {
           method: 'GET',
@@ -115,7 +115,7 @@ export const businessService = {
         }
       }
       
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/business/update/${businessId}`),
         {
           method: 'PUT',
@@ -140,7 +140,7 @@ export const businessService = {
 
   async deleteBusiness(businessId) {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/business/delete/${businessId}`),
         {
           method: 'DELETE',
@@ -168,7 +168,7 @@ export const businessService = {
         url: API_CONFIG.getFullUrl('/business')
       });
 
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl('/business'),
         {
           method: 'GET',
@@ -210,7 +210,7 @@ export const businessService = {
 
   async setActiveBusiness(businessId) {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/business/set/${businessId}`),
         {
           method: 'PUT',
@@ -239,7 +239,7 @@ export const businessService = {
 
   async getActiveBusiness() {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl('/business/active'),
         {
           method: 'GET',
@@ -279,7 +279,7 @@ export const businessService = {
       audienceReach: business.audience_reach,
       reach: business.audience_reach,
       region: business.region,
-      description: business.description,
+      description: business.description ?? business.decriprion ?? '',
       logoUrl: business.logo_url,
       logoBase64: business.logo_base64,
       // Формируем правильный logo: приоритет у base64, если его нет - используем URL

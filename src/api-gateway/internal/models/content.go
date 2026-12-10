@@ -89,6 +89,12 @@ type GetContentPlanRequest struct {
 	AccessToken string
 }
 
+type UpdateContentPlanRequest struct {
+	PlanID      string
+	AccessToken string
+	Items       []*ContentPlanItem
+}
+
 type GetContentPlanResponse struct {
 	PlanId      string
 	UserId      string

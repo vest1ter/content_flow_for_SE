@@ -1,4 +1,4 @@
-import { API_CONFIG, getAuthHeaders, handleResponse } from './config';
+import { API_CONFIG, getAuthHeaders, handleResponse, authFetch } from './config';
 
 export const telegramService = {
   // Анализ Telegram канала
@@ -21,7 +21,7 @@ export const telegramService = {
 
       console.log('📤 [TelegramService] Full URL:', url);
 
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method: 'GET',
         headers: getAuthHeaders()
       });

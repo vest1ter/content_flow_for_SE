@@ -1,23 +1,59 @@
-name: Gateway checks
+name: Container checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gateway:
+    name: Tests and build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/api-gateway
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Prepare demo settings
+        run: cp .env.example .env
+      - name: Validate Compose
+        run: docker compose config --quiet
+      - name: Container tests — Go and JavaScript
+        shell: bash
+        run: |
+          set -o pipefail
+          docker compose run --build --rm -T tests | tee test-results.log
+      - name: Publish test summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Test results'
+            echo '```text'
+            grep -E 'Go test cases passed:|# tests |# pass |# fail ' test-results.log || true
+            echo '```'
+            echo 'Full output is available in the test-results artifact.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: test-results.log
+          retention-days: 14
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
           cache-dependency-path: src/api-gateway/go.sum
-      - run: go mod download
-      - run: go test -v ./...
-      - run: go build ./...
+      # Дополнительная проверка ЛР4 сохранена.
+      - name: Additional check from lab 4 — gateway build
+        run: go build ./...
+        working-directory: src/api-gateway

@@ -136,8 +136,9 @@ export const authService = {
         })
       });
       
-      const data = await handleResponse(response);
-      
+      // FR-1: an unconfirmed account must reach the code form, not the generic error handler.
+      const data = response.status === 403 ? await response.json() : await handleResponse(response);
+
       if (response.status === 403) {
         if (data.email_confirm_token) {
           localStorage.setItem('email_confirm_token', data.email_confirm_token);

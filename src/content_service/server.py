@@ -2,7 +2,7 @@ from concurrent import futures
 import grpc
 from grpc import StatusCode
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from database.db_helper import get_session
 from database.database_functions import (
@@ -13,6 +13,7 @@ from database.database_functions import (
 from models.models import PostType, PostGoal
 import uuid
 from models.models import Post
+from models.models import PostGoal as DatabasePostGoal
 from utils import JWT
 from database import s3_storage
 from core.config import settings
@@ -255,7 +256,7 @@ class Contentervicer(ContentServiceServicer):
                 post_type=PostType.TELEGRAM_GENERATED,
                 platform="Telegram",
                 business_id=business_uuid,
-                goal=PostGoal.INCREASE_ENGAGEMENT,
+                goal=DatabasePostGoal.INCREASE_ENGAGEMENT,
                 tone=None,
                 description=None,
                 source_data=source_data
@@ -379,13 +380,13 @@ class Contentervicer(ContentServiceServicer):
             # Конвертируем goal enum для сохранения в БД
             goal_enum = None
             if request.goal == 0:
-                goal_enum = PostGoal.INCREASE_SALES
+                goal_enum = DatabasePostGoal.INCREASE_SALES
             elif request.goal == 1:
-                goal_enum = PostGoal.INCREASE_ENGAGEMENT
+                goal_enum = DatabasePostGoal.INCREASE_ENGAGEMENT
             elif request.goal == 2:
-                goal_enum = PostGoal.AWARENESS
+                goal_enum = DatabasePostGoal.AWARENESS
             elif request.goal == 3:
-                goal_enum = PostGoal.OTHER
+                goal_enum = DatabasePostGoal.OTHER
             
             # Подготавливаем данные о бизнесе для сохранения
             source_data = {
@@ -535,7 +536,11 @@ class Contentervicer(ContentServiceServicer):
             # Конвертируем ContentPlanItem из ML схемы в proto формат и готовим для БД
             proto_items = []
             db_items = []  # Для сохранения в БД
-            for item in response.items:
+            if len(response.items) != request.total_posts:
+                raise RuntimeError("LLM вернул неверное количество идей")
+            first_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            for index, item in enumerate(response.items):
+                planned_date = int((first_day + timedelta(days=index * request.period_days // request.total_posts)).timestamp())
                 # Конвертируем goal обратно в proto enum
                 goal_proto = PostGoal.INCREASE_ENGAGEMENT
                 if item.goal == MLPostGoal.increase_sales:
@@ -552,7 +557,7 @@ class Contentervicer(ContentServiceServicer):
                     idea=item.idea,
                     format=item.format,
                     goal=goal_proto,
-                    planned_date=None  # Бэкенд может заполнить позже
+                    planned_date=planned_date
                 )
                 proto_items.append(proto_item)
                 
@@ -564,7 +569,7 @@ class Contentervicer(ContentServiceServicer):
                     "idea": item.idea,
                     "format": item.format,
                     "goal": goal_value,  # Сохраняем как число
-                    "planned_date": None
+                    "planned_date": planned_date
                 })
             
             # Конвертируем business_id из строки в UUID
@@ -573,13 +578,13 @@ class Contentervicer(ContentServiceServicer):
             # Конвертируем goal enum для сохранения в БД
             goal_enum = None
             if request.goal == 0:
-                goal_enum = PostGoal.INCREASE_SALES
+                goal_enum = DatabasePostGoal.INCREASE_SALES
             elif request.goal == 1:
-                goal_enum = PostGoal.INCREASE_ENGAGEMENT
+                goal_enum = DatabasePostGoal.INCREASE_ENGAGEMENT
             elif request.goal == 2:
-                goal_enum = PostGoal.AWARENESS
+                goal_enum = DatabasePostGoal.AWARENESS
             elif request.goal == 3:
-                goal_enum = PostGoal.OTHER
+                goal_enum = DatabasePostGoal.OTHER
             
             # Сохраняем контент-план в БД
             plan_id = add_content_plan_to_db(
@@ -673,7 +678,7 @@ class Contentervicer(ContentServiceServicer):
                 elif isinstance(goal_value, int):
                     # Если это число, конвертируем в PostGoal enum
                     try:
-                        item_goal = PostGoal(goal_value)
+                        item_goal = goal_value if goal_value in (0, 1, 2, 3) else PostGoal.INCREASE_ENGAGEMENT
                     except (ValueError, TypeError):
                         # Если число не соответствует enum, используем дефолт
                         item_goal = PostGoal.INCREASE_ENGAGEMENT
@@ -691,7 +696,7 @@ class Contentervicer(ContentServiceServicer):
                     # Если это другой тип (например, PostGoal enum объект), пытаемся конвертировать
                     try:
                         if hasattr(goal_value, '__int__'):
-                            item_goal = PostGoal(int(goal_value))
+                            item_goal = int(goal_value)
                         else:
                             item_goal = PostGoal.INCREASE_ENGAGEMENT
                     except (ValueError, TypeError, AttributeError):
@@ -742,6 +747,51 @@ class Contentervicer(ContentServiceServicer):
             logger.error(f"Ошибка получения контент-плана: {str(e)}")
             context.set_code(StatusCode.INTERNAL)
             context.set_details(f"Ошибка получения контент-плана: {str(e)}")
+            return GetContentPlanResponse()
+
+
+    def UpdateContentPlan(self, request, context):
+        # FR-9: validate the entire replacement before writing any data.
+        try:
+            current_user = JWT.verify_token(request.access_token, context)
+        except Exception:
+            context.set_code(StatusCode.UNAUTHENTICATED)
+            context.set_details("Неверный или отсутствующий токен")
+            return GetContentPlanResponse()
+        try:
+            plan = get_content_plan_by_id(self.session, uuid.UUID(request.plan_id), current_user.id)
+            if plan is None:
+                context.set_code(StatusCode.NOT_FOUND)
+                context.set_details("Контент-план не найден или не принадлежит пользователю")
+                return GetContentPlanResponse()
+            if not request.items:
+                raise ValueError("В плане должна остаться хотя бы одна идея")
+            first_day = plan.created_at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            end_day = first_day + timedelta(days=plan.period_days)
+            items = []
+            for item in request.items:
+                if not item.title.strip() or not item.idea.strip() or not item.format.strip():
+                    raise ValueError("Заголовок, описание и формат идеи обязательны")
+                if not int(first_day.timestamp()) <= item.planned_date < int(end_day.timestamp()):
+                    raise ValueError("Дата идеи должна быть в пределах срока плана")
+                if item.goal not in (0, 1, 2, 3):
+                    raise ValueError("Неизвестная цель идеи")
+                items.append(dict(title=item.title.strip(), idea=item.idea.strip(), format=item.format.strip(), goal=item.goal, planned_date=item.planned_date))
+            plan.items = items
+            plan.total_posts = len(items)
+            plan.updated_at = datetime.now(timezone.utc)
+            self.session.commit()
+            return self.GetContentPlan(GetContentPlanRequest(plan_id=request.plan_id, access_token=request.access_token), context)
+        except (ValueError, OverflowError) as error:
+            self.session.rollback()
+            context.set_code(StatusCode.INVALID_ARGUMENT)
+            context.set_details(str(error))
+            return GetContentPlanResponse()
+        except Exception:
+            self.session.rollback()
+            logger.exception("Не удалось сохранить контент-план")
+            context.set_code(StatusCode.INTERNAL)
+            context.set_details("Не удалось сохранить контент-план")
             return GetContentPlanResponse()
 
 

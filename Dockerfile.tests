@@ -1,0 +1,14 @@
+FROM node:22-alpine AS node
+FROM golang:1.25-alpine
+RUN apk add --no-cache libstdc++ python3
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+WORKDIR /workspace/src/api-gateway
+COPY src/api-gateway/go.mod src/api-gateway/go.sum ./
+RUN go mod download
+COPY src/api-gateway/ ./
+COPY src/frontend/src/api/config.js /workspace/src/frontend/src/api/config.js
+COPY src/frontend/src/api/authService.js /workspace/src/frontend/src/api/authService.js
+COPY tests/auth_refresh.test.mjs /workspace/tests/auth_refresh.test.mjs
+COPY scripts/acceptance_test.py /workspace/scripts/acceptance_test.py
+COPY scripts/run_tests.py /workspace/scripts/run_tests.py
+CMD ["python3", "/workspace/scripts/run_tests.py"]

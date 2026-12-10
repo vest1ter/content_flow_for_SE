@@ -131,11 +131,16 @@ const GenerateContentPlanPage = ({
     }
   }, [businesses, formData.businessId]);
 
-  const loadBusinessContentPlans = () => {
+  const loadBusinessContentPlans = async () => {
     if (user?.id && formData.businessId) {
-      // В реальном приложении здесь будет запрос к API
       const plans = JSON.parse(localStorage.getItem(`contentPlans_${user.id}_${formData.businessId}`)) || [];
-      setBusinessContentPlans(plans);
+      try {
+        const fresh = await Promise.all(plans.filter(p => p.serverId).map(async plan => {
+          const result = await contentService.getContentPlan(plan.serverId);
+          return fromServerPlan(result.data, plan);
+        }));
+        setBusinessContentPlans(fresh);
+      } catch (error) { setError(error.message); }
     } else {
       setBusinessContentPlans([]);
     }
@@ -143,10 +148,22 @@ const GenerateContentPlanPage = ({
 
   // Обновляем выбранный бизнес в форме
   useEffect(() => {
-    if (selectedBusinessId && !formData.businessId) {
+    if (selectedBusinessId) {
       setFormData(prev => ({ ...prev, businessId: selectedBusinessId }));
+      setContentPlan(null);
     }
-  }, [selectedBusinessId, formData.businessId]);
+  }, [selectedBusinessId]);
+
+  const fromServerPlan = (data, original) => ({
+    ...original,
+    serverId: data.plan_id,
+    ideasCount: data.content_plan_item.length,
+    posts: data.content_plan_item.map((item, index) => ({
+      id: `${data.plan_id}-${index}`, topic: item.title, content: item.idea,
+      format: item.format, date: new Date(item.planned_date * 1000).toISOString(),
+      goal: original.goal, platform: original.platform
+    }))
+  });
 
   // Обработчики формы
   const handleInputChange = (e) => {
@@ -200,11 +217,6 @@ const GenerateContentPlanPage = ({
       return;
     }
 
-    if (!formData.description.trim()) {
-      setError('Введите описание для контент-плана');
-      return;
-    }
-
     if (formData.ideasCount < 1 || formData.ideasCount > 30) {
       setError('Количество идей должно быть от 1 до 30');
       return;
@@ -233,7 +245,7 @@ const GenerateContentPlanPage = ({
           goalValue = 2;
           break;
         default:
-          goalValue = 1;
+          goalValue = 3;
       }
 
       // Вызываем API для генерации контент-плана
@@ -271,7 +283,8 @@ const GenerateContentPlanPage = ({
         });
 
         const generatedPlan = {
-          id: `plan-${Date.now()}`,
+          id: result.data.plan_id,
+          serverId: result.data.plan_id,
           businessId: formData.businessId,
           description: formData.description,
           goal: formData.goal,
@@ -354,7 +367,7 @@ const GenerateContentPlanPage = ({
       // Сохраняем все изменения
       const updatedPosts = contentPlan.posts.map(post => ({
         ...post,
-        content: editedPosts[post.id] || post.content
+        content: editedPosts[post.id] ?? post.content
       }));
       setContentPlan(prev => ({ ...prev, posts: updatedPosts }));
       setEditedPosts({});
@@ -367,7 +380,7 @@ const GenerateContentPlanPage = ({
   };
 
   const handleSavePostEdit = (postId) => {
-    if (editedPosts[postId]) {
+    if (editedPosts[postId] !== undefined) {
       const updatedPosts = contentPlan.posts.map(post => 
         post.id === postId 
           ? { ...post, content: editedPosts[postId] }
@@ -391,10 +404,9 @@ const GenerateContentPlanPage = ({
 
     const lastPostDate = contentPlan.posts.length > 0 
       ? new Date(contentPlan.posts[contentPlan.posts.length - 1].date)
-      : new Date();
+      : new Date(new Date(contentPlan.createdAt).setUTCHours(24, 0, 0, 0));
     
     const nextDate = new Date(lastPostDate);
-    nextDate.setDate(nextDate.getDate() + 7);
 
     const newPost = {
       id: `new-post-${Date.now()}`,
@@ -436,7 +448,7 @@ const GenerateContentPlanPage = ({
     });
   };
 
-  const handleSaveContentPlan = () => {
+  const handleSaveContentPlan = async () => {
     if (!hasBusinesses || !contentPlan) return;
     
     if (!user?.id || !formData.businessId) {
@@ -444,9 +456,19 @@ const GenerateContentPlanPage = ({
       return;
     }
 
-    // Сохраняем контент-план
+    let savedPlan;
+    try {
+      const goals = { increase_sales: 0, increase_engagement: 1, awareness: 2, other: 3 };
+      const data = await contentService.saveContentPlan(contentPlan.serverId, contentPlan.posts.map(post => ({
+        title: post.topic, idea: editedPosts[post.id] ?? post.content,
+        format: post.format || 'пост', goal: goals[post.goal] ?? 1,
+        planned_date: Math.floor(new Date(post.date).getTime() / 1000)
+      })));
+      savedPlan = fromServerPlan(data, contentPlan);
+    } catch (error) { setError(error.message); return; }
+    // В браузере хранится только индекс планов; содержимое читается с сервера.
     const plans = JSON.parse(localStorage.getItem(`contentPlans_${user.id}_${formData.businessId}`)) || [];
-    const updatedPlans = [contentPlan, ...plans];
+    const updatedPlans = [savedPlan, ...plans.filter(p => p.serverId !== savedPlan.serverId)];
     localStorage.setItem(`contentPlans_${user.id}_${formData.businessId}`, JSON.stringify(updatedPlans));
     
     setBusinessContentPlans(updatedPlans);
@@ -506,8 +528,11 @@ const GenerateContentPlanPage = ({
     });
   };
 
-  const handleLoadContentPlan = (plan) => {
-    setContentPlan(plan);
+  const handleLoadContentPlan = async (plan) => {
+    try {
+      const result = await contentService.getContentPlan(plan.serverId);
+      setContentPlan(fromServerPlan(result.data, plan));
+    } catch (error) { setError(error.message); return; }
     setFormData(prev => ({
       ...prev,
       description: plan.description,
@@ -849,7 +874,7 @@ const GenerateContentPlanPage = ({
               <button
                 className="btn-generate"
                 onClick={generateContentPlan}
-                disabled={!hasBusinesses || isGenerating || !formData.businessId || !formData.description.trim()}
+                disabled={!hasBusinesses || isGenerating || !formData.businessId}
                 type="button"
               >
                 {isGenerating ? (
@@ -1080,12 +1105,15 @@ const GenerateContentPlanPage = ({
                             color: '#4a5568',
                             marginBottom: '8px'
                           }}>
-                            {post.topic}
+                            {isEditing ? <input aria-label="Заголовок идеи" value={post.topic} onChange={event => {
+                              const title = event.target.value;
+                              setContentPlan(prev => ({ ...prev, posts: prev.posts.map(p => p.id === post.id ? { ...p, topic: title } : p) }));
+                            }} /> : post.topic}
                           </div>
                           
                           {editingPostId === post.id ? (
                             <textarea
-                              value={editedPosts[post.id] || post.content}
+                              value={editedPosts[post.id] ?? post.content}
                               onChange={(e) => handleEditPost(post.id, e.target.value)}
                               className="post-textarea"
                               rows={4}

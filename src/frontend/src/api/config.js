@@ -31,6 +31,35 @@ export const handleResponse = async (response) => {
   return response.json();
 };
 
+let refreshInFlight = null;
+
+// FR-2 / US-3: one refresh for concurrent 401 responses, then one retry.
+export const authFetch = async (url, options = {}) => {
+  const originalToken = localStorage.getItem('access_token');
+  const response = await fetch(url, options);
+  if (response.status !== 401 || !localStorage.getItem('refresh_token')) return response;
+  if (localStorage.getItem('access_token') === originalToken) {
+    if (!refreshInFlight) {
+      refreshInFlight = (async () => {
+        const refreshed = await fetch(API_CONFIG.getFullUrl('/auth/refresh'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: localStorage.getItem('refresh_token') })
+        });
+        if (!refreshed.ok) {
+          authStorage.clearSession();
+          throw new Error('Сессия истекла. Войдите снова');
+        }
+        const data = await refreshed.json();
+        if (!data.access_token) throw new Error('Сервер не вернул токен');
+        authStorage.setSession(data);
+      })().finally(() => { refreshInFlight = null; });
+    }
+    await refreshInFlight;
+  }
+  return fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('access_token')}` } });
+};
+
 // Функция для декодирования JWT токена (без верификации, только для чтения)
 export const decodeJWT = (token) => {
   try {

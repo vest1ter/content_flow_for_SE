@@ -18,6 +18,7 @@ type ContentClient interface {
 	GenerateBusinessPost(req *models.GenerateBusinessPostRequest) (*models.GenerateBusinessPostResponse, error)
 	GenerateContentPlan(req *models.GenerateContentPlanRequest) (*models.GenerateContentPlanResponse, error)
 	GetContentPlan(req *models.GetContentPlanRequest) (*models.GetContentPlanResponse, error)
+	UpdateContentPlan(req *models.UpdateContentPlanRequest) (*models.GetContentPlanResponse, error)
 }
 
 type Client struct {
@@ -191,7 +192,10 @@ func (c *Client) GetContentPlan(req *models.GetContentPlanRequest) (*models.GetC
 	if err != nil {
 		return nil, err
 	}
+	return mapContentPlan(respGrpc), nil
+}
 
+func mapContentPlan(respGrpc *contentv1.GetContentPlanResponse) *models.GetContentPlanResponse {
 	items := make([]*models.ContentPlanItem, len(respGrpc.Items))
 	for i, item := range respGrpc.Items {
 		items[i] = &models.ContentPlanItem{
@@ -220,5 +224,17 @@ func (c *Client) GetContentPlan(req *models.GetContentPlanRequest) (*models.GetC
 		CreatedAt:   respGrpc.CreatedAt,
 		UpdatedAt:   respGrpc.UpdatedAt,
 		Message:     respGrpc.Message,
-	}, nil
+	}
+}
+
+func (c *Client) UpdateContentPlan(req *models.UpdateContentPlanRequest) (*models.GetContentPlanResponse, error) {
+	items := make([]*contentv1.ContentPlanItem, 0, len(req.Items))
+	for _, item := range req.Items {
+		items = append(items, &contentv1.ContentPlanItem{Title: item.Title, Idea: item.Idea, Format: item.Format, Goal: contentv1.PostGoal(item.Goal), PlannedDate: item.PlannedDate})
+	}
+	resp, err := c.api.UpdateContentPlan(c.ctx, &contentv1.UpdateContentPlanRequest{PlanId: req.PlanID, AccessToken: req.AccessToken, Items: items})
+	if err != nil {
+		return nil, err
+	}
+	return mapContentPlan(resp), nil
 }

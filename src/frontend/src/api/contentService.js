@@ -1,4 +1,4 @@
-import { API_CONFIG, getAuthHeaders, handleResponse } from './config';
+import { API_CONFIG, getAuthHeaders, handleResponse, authFetch } from './config';
 
 export const contentService = {
   // Генерация поста из Telegram постов
@@ -28,7 +28,7 @@ export const contentService = {
         }))
       }, null, 2));
 
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/content/generate_post_telegram/${businessId}`),
         {
           method: 'POST',
@@ -91,7 +91,7 @@ export const contentService = {
 
       console.log('📤 [ContentService] Request body:', JSON.stringify(requestBody, null, 2));
       
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/content/generate_post/${businessId}`),
         {
           method: 'POST',
@@ -159,7 +159,7 @@ export const contentService = {
 
       console.log('📤 [ContentService] Request body:', JSON.stringify(requestBody, null, 2));
 
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/content/generate_content_plan/${businessId}`),
         {
           method: 'POST',
@@ -181,6 +181,7 @@ export const contentService = {
         success: true,
         data: {
           content_plan_item: data.content_plan_item || [],
+          plan_id: data.plan_id,
           message: data.message || 'Контент-план успешно сгенерирован'
         }
       };
@@ -195,12 +196,20 @@ export const contentService = {
     }
   },
 
+  async saveContentPlan(planId, items) {
+    const response = await authFetch(API_CONFIG.getFullUrl(`/content/plan/${planId}`), {
+      method: 'PUT', headers: getAuthHeaders(),
+      body: JSON.stringify({ content_plan_item: items })
+    });
+    return handleResponse(response);
+  },
+
   // Получение контент-плана
   async getContentPlan(planId) {
     const token = localStorage.getItem('access_token');
     
     try {
-      const response = await fetch(
+      const response = await authFetch(
         API_CONFIG.getFullUrl(`/content/plan/${planId}`),
         {
           method: 'POST',

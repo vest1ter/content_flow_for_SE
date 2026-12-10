@@ -13,6 +13,7 @@ service ContentService {
   rpc GenerateBusinessPost (GenerateBusinessPostRequest) returns (GenerateBusinessPostResponse);
   rpc GenerateContentPlan (GenerateContentPlanRequest) returns (GenerateContentPlanResponse);
   rpc GetContentPlan (GetContentPlanRequest) returns (GetContentPlanResponse);
+  rpc UpdateContentPlan (UpdateContentPlanRequest) returns (GetContentPlanResponse);
 }
 
 message AnalyzeTelegramChannelRequest {
@@ -107,6 +108,12 @@ message GenerateContentPlanResponse {
 message GetContentPlanRequest {
   string plan_id = 1;  // ID контент-плана
   string access_token = 2;
+}
+
+message UpdateContentPlanRequest {
+  string plan_id = 1;
+  string access_token = 2;
+  repeated ContentPlanItem items = 3;
 }
 
 message GetContentPlanResponse {

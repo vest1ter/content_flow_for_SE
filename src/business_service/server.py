@@ -193,7 +193,7 @@ class BusinessServicer(BusinessServiceServicer):
 
         with get_session() as session:
             business = get_business_by_id(session, request.business_id)
-            if not business:
+            if not business or str(business.user_id) != str(current_user.id):
                 context.set_code(StatusCode.NOT_FOUND)
                 context.set_details("Бизнес не найден")
                 return GetBusinessResponse()
@@ -235,7 +235,12 @@ class BusinessServicer(BusinessServiceServicer):
                 return UpdateBusinessResponse()
 
         with get_session() as session:
-            logger.info(f"🔄 [Business Service] Updating business in database: business_id={request.business_id}")
+            owned = get_business_by_id(session, request.business_id)
+            if not owned or str(owned.user_id) != str(current_user.id):
+                context.set_code(StatusCode.NOT_FOUND)
+                context.set_details('Бизнес не найден')
+                return UpdateBusinessResponse()
+            logger.info(f'Updating business {request.business_id}')
             business = update_business(
                 session=session,
                 business_id=request.business_id,
@@ -247,7 +252,7 @@ class BusinessServicer(BusinessServiceServicer):
                 logo_url=logo_url,
                 communication_style=request.communication_style if request.communication_style else None,
             )
-            if not business:
+            if not business or str(business.user_id) != str(current_user.id):
                 logger.error(f"❌ [Business Service] Business not found: business_id={request.business_id}")
                 context.set_code(StatusCode.NOT_FOUND)
                 context.set_details("Бизнес не найден")
@@ -270,6 +275,11 @@ class BusinessServicer(BusinessServiceServicer):
             return CreateBusinessResponse()
 
         with get_session() as session:
+            business = get_business_by_id(session, request.business_id)
+            if not business or str(business.user_id) != str(current_user.id):
+                context.set_code(StatusCode.NOT_FOUND)
+                context.set_details('Бизнес не найден')
+                return DeleteBusinessResponse()
             success = delete_business(session, request.business_id)
             if not success:
                 context.set_code(StatusCode.NOT_FOUND)
@@ -306,7 +316,7 @@ class BusinessServicer(BusinessServiceServicer):
                 user_id=current_user.id,
                 business_id=request.business_id
             )
-            if not business:
+            if not business or str(business.user_id) != str(current_user.id):
                 context.set_code(StatusCode.NOT_FOUND)
                 context.set_details("Бизнес не найден или не принадлежит пользователю")
                 return SetActiveBusinessResponse()
@@ -326,7 +336,7 @@ class BusinessServicer(BusinessServiceServicer):
 
         with get_session() as session:
             business = get_active_business_by_user_id(session, current_user.id)
-            if not business:
+            if not business or str(business.user_id) != str(current_user.id):
                 context.set_code(StatusCode.NOT_FOUND)
                 context.set_details("Активный бизнес не найден")
                 return GetActiveBusinessResponse()

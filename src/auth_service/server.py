@@ -208,14 +208,14 @@ class AuthServicer(AuthServiceServicer):
 
         if code is None:
             logger.error(f"пустое поле кода")
-            context.set_code(StatusCode.INTERNAL)
-            context.set_details(f"empty code {code}")
+            context.set_code(StatusCode.INVALID_ARGUMENT)
+            context.set_details("Код подтверждения истёк, запросите новый")
             return ConfirmVerifyCodeResponse()
 
         if int(code) != request.code:
             logger.error(f"коды не совпадают")
-            context.set_code(StatusCode.INTERNAL)
-            context.set_details(f"codes dont match {code}")
+            context.set_code(StatusCode.INVALID_ARGUMENT)
+            context.set_details("Неверный код подтверждения")
             return ConfirmVerifyCodeResponse()
 
         logger.info(f"right code {code}")

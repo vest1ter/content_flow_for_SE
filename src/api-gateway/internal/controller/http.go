@@ -49,6 +49,8 @@ func (ctrl *Controller) configureRoutes() {
 	content.POST("/generate_post/:id", ctrl.handleGenerateBusinessPost)
 	content.POST("/generate_content_plan/:id", ctrl.handleGenerateContentPlan)
 	content.POST("/plan/:id", ctrl.handleGetContentPlan)
+	content.GET("/plan/:id", ctrl.handleGetContentPlan)
+	content.PUT("/plan/:id", ctrl.handleUpdateContentPlan)
 }
 
 func NewController(log *zap.Logger, cfg *config.Config, authClient auth.AuthClient, busClient business.BusinessClient, contentClinet content.ContentClient) (*Controller, error) {

@@ -1399,6 +1399,11 @@ func (ctrl *Controller) handleGenerateBusinessPost(c echo.Context) error {
 		ctrl.log.Error("failed to bind request body", zap.Error(err))
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request payload"})
 	}
+	// CR-1 / FR-8: reject an empty description before any downstream call.
+	reqBody.Description = strings.TrimSpace(reqBody.Description)
+	if reqBody.Description == "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Описание поста обязательно"})
+	}
 
 	businessReq := &models.GetBusinessRequest{
 		BusinessID:  businessID,
@@ -1445,6 +1450,18 @@ func (ctrl *Controller) handleGenerateBusinessPost(c echo.Context) error {
 	grpcResp, err := ctrl.content.GenerateBusinessPost(grpcReq)
 	if err != nil {
 		ctrl.log.Error("failed to generate business post", zap.Error(err))
+		if st, ok := status.FromError(err); ok {
+			switch st.Code() {
+			case codes.InvalidArgument:
+				return c.JSON(http.StatusBadRequest, map[string]string{"error": st.Message()})
+			case codes.Unauthenticated:
+				return c.JSON(http.StatusUnauthorized, map[string]string{"error": st.Message()})
+			case codes.PermissionDenied:
+				return c.JSON(http.StatusForbidden, map[string]string{"error": st.Message()})
+			case codes.Unavailable, codes.DeadlineExceeded:
+				return c.JSON(http.StatusBadGateway, map[string]string{"error": "Не удалось сгенерировать пост, попробуйте позже"})
+			}
+		}
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to generate business post"})
 	}
 

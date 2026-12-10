@@ -1,0 +1,11 @@
+flowchart LR
+  U[Пользователь] --> UI[React GeneratePostPage]
+  UI --> GW[API Gateway handleGenerateBusinessPost]
+  API[Прямой HTTP клиент] --> GW
+  GW -->|GetBusiness| B[business-service]
+  B --> DBB[(PostgreSQL business)]
+  GW -->|После проверки профиля GenerateBusinessPost| C[content-service]
+  C --> L[MockLLMClient или OpenRouter]
+  C --> DBC[(PostgreSQL content)]
+  C -->|Ответ или gRPC ошибка| GW
+  GW -->|JSON и HTTP статус| UI
